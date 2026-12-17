@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "LeaderboardScore": {
+      "title": "LeaderboardScore",
+      "description": "Public global high-score record for a verified commander on the GATEFRONT cloud leaderboard.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the commander who owns this leaderboard entry."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24,
+          "description": "Public display callsign shown on the leaderboard."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Highest verified combat score achieved by the commander."
+        },
+        "bosses": {
+          "type": "integer",
+          "description": "Number of bosses defeated during the best run."
+        },
+        "distance": {
+          "type": "integer",
+          "description": "Distance in meters reached during the best run."
+        },
+        "weaponId": {
+          "type": "string",
+          "enum": [
+            "blue_falcon",
+            "nova_shotgun",
+            "ion_beam",
+            "vulcan_gatling",
+            "homing_pod"
+          ],
+          "description": "Primary weapon equipped at the end of the best run."
+        },
+        "biome": {
+          "type": "string",
+          "enum": [
+            "harbor",
+            "foundry",
+            "orbital"
+          ],
+          "description": "Arena biome reached during the best run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the commander first entered the leaderboard."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest leaderboard update."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "score",
+        "bosses",
+        "distance",
+        "weaponId",
+        "biome",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommanderProfile": {
+      "title": "CommanderProfile",
+      "description": "Private cloud-synced progression, credits, and permanent base upgrades owned by a signed-in commander.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "callsign": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 24,
+          "description": "Commander callsign displayed in-game."
+        },
+        "credits": {
+          "type": "integer",
+          "description": "Current spendable command credits."
+        },
+        "totalCreditsEarned": {
+          "type": "integer",
+          "description": "Lifetime credits earned."
+        },
+        "runsCompleted": {
+          "type": "integer",
+          "description": "Total sorties completed."
+        },
+        "personalBest": {
+          "type": "integer",
+          "description": "Personal high score across all runs."
+        },
+        "baseUpgrades": {
+          "type": "object",
+          "description": "Map of permanent base upgrade levels (startingShots, captainHp, basePower, startingArmor, supportEnergy)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud profile was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "credits",
+        "totalCreditsEarned",
+        "runsCompleted",
+        "personalBest",
+        "baseUpgrades",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CommanderRun": {
+      "title": "CommanderRun",
+      "description": "Immutable battle log entry stored under a commander's private runs subcollection.",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier of this battle run."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner UID matching parent user document."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Final run score."
+        },
+        "distance": {
+          "type": "integer",
+          "description": "Distance traveled in meters."
+        },
+        "bosses": {
+          "type": "integer",
+          "description": "Bosses defeated in this run."
+        },
+        "kills": {
+          "type": "integer",
+          "description": "Total hostiles destroyed in this run."
+        },
+        "weaponId": {
+          "type": "string",
+          "enum": [
+            "blue_falcon",
+            "nova_shotgun",
+            "ion_beam",
+            "vulcan_gatling",
+            "homing_pod"
+          ],
+          "description": "Primary weapon equipped at end of run."
+        },
+        "biome": {
+          "type": "string",
+          "enum": [
+            "harbor",
+            "foundry",
+            "orbital"
+          ],
+          "description": "Biome reached at end of run."
+        },
+        "creditsEarned": {
+          "type": "integer",
+          "description": "Credits awarded for this run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the battle log was recorded."
+        }
+      },
+      "required": [
+        "runId",
+        "userId",
+        "score",
+        "distance",
+        "bosses",
+        "kills",
+        "weaponId",
+        "biome",
+        "creditsEarned",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardScore"
+      },
+      "description": "Public cloud leaderboard indexed by commander UID, storing each verified player's best score without any PII."
+    },
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/CommanderProfile"
+      },
+      "description": "Private commander profile holding credits, personal best, and permanent base upgrade levels."
+    },
+    "/users/{userId}/runs/{runId}": {
+      "schema": {
+        "$ref": "#/entities/CommanderRun"
+      },
+      "description": "Private immutable battle history subcollection belonging to a commander."
+    }
+  }
+}

@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidWeaponId(w) {
+      return w is string && w in ['blue_falcon', 'nova_shotgun', 'ion_beam', 'vulcan_gatling', 'homing_pod'];
+    }
+
+    function isValidBiomeId(b) {
+      return b is string && b in ['harbor', 'foundry', 'orbital'];
+    }
+
+    function isValidBaseUpgrades(u) {
+      return u is map
+        && u.keys().hasAll(['startingShots', 'captainHp', 'basePower', 'startingArmor', 'supportEnergy'])
+        && u.keys().hasOnly(['startingShots', 'captainHp', 'basePower', 'startingArmor', 'supportEnergy'])
+        && u.startingShots is int && u.startingShots >= 0 && u.startingShots <= 3
+        && u.captainHp is int && u.captainHp >= 0 && u.captainHp <= 8
+        && u.basePower is int && u.basePower >= 0 && u.basePower <= 10
+        && u.startingArmor is int && u.startingArmor >= 0 && u.startingArmor <= 4
+        && u.supportEnergy is int && u.supportEnergy >= 0 && u.supportEnergy <= 6;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidLeaderboardScore(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'callsign', 'score', 'bosses', 'distance',
+          'weaponId', 'biome', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'callsign', 'score', 'bosses', 'distance',
+          'weaponId', 'biome', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId) && data.userId == userId
+        && data.callsign is string && data.callsign.size() >= 1 && data.callsign.size() <= 24
+        && data.score is int && data.score > 0 && data.score <= 99999999
+        && data.bosses is int && data.bosses >= 0 && data.bosses <= 999
+        && data.distance is int && data.distance >= 0 && data.distance <= 999999
+        && isValidWeaponId(data.weaponId)
+        && isValidBiomeId(data.biome)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommanderProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'callsign', 'credits', 'totalCreditsEarned',
+          'runsCompleted', 'personalBest', 'baseUpgrades', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'callsign', 'credits', 'totalCreditsEarned',
+          'runsCompleted', 'personalBest', 'baseUpgrades', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && isValidId(data.userId) && data.userId == userId
+        && data.callsign is string && data.callsign.size() <= 24
+        && data.credits is int && data.credits >= 0 && data.credits <= 99999999
+        && data.totalCreditsEarned is int && data.totalCreditsEarned >= 0 && data.totalCreditsEarned <= 99999999
+        && data.runsCompleted is int && data.runsCompleted >= 0 && data.runsCompleted <= 999999
+        && data.personalBest is int && data.personalBest >= 0 && data.personalBest <= 99999999
+        && isValidBaseUpgrades(data.baseUpgrades)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommanderRun(data, userId, runId) {
+      return data.keys().hasAll([
+          'runId', 'userId', 'score', 'distance', 'bosses',
+          'kills', 'weaponId', 'biome', 'creditsEarned', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'runId', 'userId', 'score', 'distance', 'bosses',
+          'kills', 'weaponId', 'biome', 'creditsEarned', 'createdAt'
+        ])
+        && data.runId is string && isValidId(data.runId) && data.runId == runId
+        && data.userId is string && isValidId(data.userId) && data.userId == userId
+        && data.score is int && data.score >= 0 && data.score <= 99999999
+        && data.distance is int && data.distance >= 0 && data.distance <= 999999
+        && data.bosses is int && data.bosses >= 0 && data.bosses <= 999
+        && data.kills is int && data.kills >= 0 && data.kills <= 999999
+        && isValidWeaponId(data.weaponId)
+        && isValidBiomeId(data.biome)
+        && data.creditsEarned is int && data.creditsEarned >= 0 && data.creditsEarned <= 999999
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection 1: Public Cloud Leaderboard (Zero PII) ---
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId) && existing().score > 0;
+      allow list: if resource.data.score > 0;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardScore(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardScore(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Record improved or equal high score
+          (
+            incoming().score >= existing().score
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'callsign', 'score', 'bosses', 'distance', 'weaponId', 'biome', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Rename display callsign only
+          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+    }
+
+    // --- Collection 2: Private Commander Profiles ---
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidCommanderProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidCommanderProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update callsign
+          incoming().diff(existing()).affectedKeys().hasOnly(['callsign', 'updatedAt'])
+          ||
+          // Action 2: Purchase base upgrade or spend credits
+          incoming().diff(existing()).affectedKeys().hasOnly(['credits', 'baseUpgrades', 'updatedAt'])
+          ||
+          // Action 3: Sync completed run or merge local progress
+          (
+            incoming().personalBest >= existing().personalBest
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'callsign', 'credits', 'totalCreditsEarned', 'runsCompleted',
+              'personalBest', 'baseUpgrades', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: Private Immutable Run History (Master Gate Enforced) ---
+      match /runs/{runId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(runId);
+        allow list: if isVerifiedOwner(userId) && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(runId)
+          && isValidCommanderRun(incoming(), userId, runId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.userId == request.auth.uid;
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

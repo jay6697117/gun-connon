@@ -1,0 +1,6 @@
+{
+  "name": "枪火军团 · GATEFRONT",
+  "description": "3D 战术小队横移射击与选择门构筑游戏：横移小队穿过可射击逆转的增益门，融合多系主武与机甲编队，迎战巨型机甲 Boss。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
